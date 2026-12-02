@@ -80,6 +80,12 @@ select{font:inherit;font-size:16px;color:inherit;background:var(--tile);border:.
 .chart{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:12px}.chart i{flex:1;background:var(--sport);border-radius:6px 6px 2px 2px;min-height:3px}
 .cl{display:flex;gap:6px;margin-top:4px}.cl span{flex:1;text-align:center;font-size:11px;color:var(--mut)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:.5px solid var(--line)}.row:first-child{border:0}
+.wheel{height:132px;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-radius:14px;background:var(--tile);border:.5px solid var(--line);text-align:center;
+  -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wheel::-webkit-scrollbar{display:none}.wheel div{height:44px;line-height:44px;scroll-snap-align:center;font-size:18px;font-variant-numeric:tabular-nums;color:var(--mut)}
+.wheel div.on{color:var(--ink);font-weight:600}.wheel .pad{scroll-snap-align:none}
+.wheels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;text-align:center}.wheels p{font-size:12px;color:var(--mut);margin-bottom:6px}
+.adj{text-align:left;margin:14px auto 0;max-width:320px;font-size:14px}.adj li{margin:4px 0}
 .wk b{display:block;font-size:11px;font-weight:500;opacity:.7}
 </style>
 </head>
@@ -247,14 +253,23 @@ function streak(log,today=new Date()){let d=new Date(today),n=0;if(!complete(log
 // Double progression (Recommended Routine) : on part du bas de la fourchette, +1 rép. (ou +5 s) à chaque séance réussie,
 // et une fois le haut de la fourchette réussi on passe au palier suivant, de nouveau en bas de fourchette.
 const rng=l=>l[2]?[Math.max(2,Math.round(l[2]*.6)),l[2],1]:[Math.max(5,Math.round(l[3]/10)*5),l[3],5];
-function progress(x,ok,R){if(!ok)return{...x,up:false};const[lo,hi,st]=R[x.lvl];
-  if(x.cur+st<=hi)return{lvl:x.lvl,cur:x.cur+st,up:false};if(x.lvl<R.length-1)return{lvl:x.lvl+1,cur:R[x.lvl+1][0],up:true};return{lvl:x.lvl,cur:hi,up:false}}
+// Adaptation à la séance réelle (sets = valeurs faites à chaque série) :
+// - toutes les séries à l'objectif : la série la plus faible + 1 (au moins +1 rép. / +5 s), donc si tu en fais plus, ça monte plus vite ;
+// - au-delà du haut de la fourchette : palier suivant (en bas de sa fourchette) ;
+// - raté de peu (1 rép. ou 5 s) : objectif gardé ; raté nettement : objectif baissé d'un cran.
+function adapt(x,sets,R){const[lo,hi,st]=R[x.lvl],m=sets.length?Math.min(...sets):0;
+  if(m>=x.cur){const nc=Math.max(x.cur+st,st===1?m+1:Math.floor(m/5)*5+5);
+    if(nc>hi)return x.lvl<R.length-1?{lvl:x.lvl+1,cur:R[x.lvl+1][0],up:true}:{lvl:x.lvl,cur:hi,up:false};return{lvl:x.lvl,cur:nc,up:false}}
+  if(m>=x.cur-st)return{...x,up:false};return{lvl:x.lvl,cur:Math.max(lo,x.cur-st),up:false}}
 const sk=id=>{const x=S.skills[id]||{lvl:0},R=rng(TR[id].lv[x.lvl]);return{lvl:x.lvl,cur:Math.min(R[1],Math.max(R[0],x.cur??R[0]))}};
 // Avec une barre, la séance Pull remplace le tirage vertical à l'élastique par la progression tractions
 const baseEx=k=>S.bar&&k==='pull'?SESS.pull.ex.map(e=>e.n==='Tirage vertical élastique'?{tr:'pullup'}:e):SESS[k].ex;
-const restOf=k=>SESS[k].c==='sport'?(S.rest||75):SESS[k].rest;
-const exList=key=>(S.sx?.[key]||baseEx(key)).map(e=>{if(!e.tr)return e;const x=sk(e.tr),[n,s,r]=TR[e.tr].lv[x.lvl];return r?{n,s,r:x.cur,tr:e.tr}:{n,s,t:x.cur,tr:e.tr}});
-const est=key=>Math.round(exList(key).reduce((a,e)=>a+e.s*((e.t||e.r*3)+restOf(key)),0)/60);
+// Repos selon le type d'exercice : progressions principales (force) > accessoires > gainage et tenues. Chaque exercice peut avoir le sien.
+const restMain=()=>S.restMain??S.rest??90,restAcc=()=>S.restAcc??60,restCore=()=>S.restCore??45;
+const restFor=(k,e)=>SESS[k].c!=='sport'?SESS[k].rest:e.rest??(e.tr?(e.tr==='abs'||e.tr==='lsit'?restCore():restMain()):e.t?restCore():restAcc());
+const exList=key=>(S.sx?.[key]||baseEx(key)).map(e=>{if(!e.tr){const c=S.acc?.[e.n];return c?{...e,[e.t?'t':'r']:c}:e}
+  const x=sk(e.tr),[n,s,r]=TR[e.tr].lv[x.lvl];return{n,s,...(r?{r:x.cur}:{t:x.cur}),tr:e.tr,rest:e.rest}});
+const est=key=>Math.round(exList(key).reduce((a,e)=>a+e.s*((e.t||e.r*3)+restFor(key,e)),0)/60);
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 const defOf=n=>{for(const t of Object.values(TR))for(const l of t.lv)if(l[0]===n)return l[2]?{n,s:3,r:l[2]}:{n,s:3,t:l[3]};
   for(const x of[...Object.values(SESS).flatMap(s=>s.ex),...MOB.flatMap(g=>g.ex)])if(x.n===n)return{n,s:3,...(x.t?{t:x.t}:{r:x.r})};return{n,s:3,r:10}};
@@ -276,16 +291,20 @@ function start(key){unlockAudio();const ex=exList(key);P={key,ex,i:0,set:1,reps:
   if(SESS[key].auto&&ex[0].t)hold();annonce();wake(true);render()}
 function hold(){const e=P.ex[P.i];P.phase='hold';P.cd=null;P.total=e.t*1000;P.endAt=Date.now()+P.total}
 function setDone(ok){const e=P.ex[P.i];if(e.tr&&!ok)P.fail[e.tr]=1;
-  (P.log[e.n]=P.log[e.n]||[]).push(e.r?P.reps:Math.round((P.phase==='hold'&&!ok?P.total-(P.endAt-Date.now()):e.t*1000)/1000));
+  (P.log[e.n]=P.log[e.n]||[]).push(e.r?P.reps:P.phase==='over'?Math.round(e.t+(Date.now()-P.overAt)/1000):Math.round((P.phase==='hold'&&!ok?P.total-(P.endAt-Date.now()):e.t*1000)/1000));
   if(P.i===P.ex.length-1&&P.set>=e.s)return finish();
   if(P.set<e.s)P.set++;else{P.i++;P.set=1}
-  P.reps=P.ex[P.i].r||0;P.phase='rest';P.cd=null;P.total=restOf(P.key)*1000;P.endAt=Date.now()+P.total;render()}
+  P.reps=P.ex[P.i].r||0;P.phase='rest';P.cd=null;P.total=restFor(P.key,e)*1000;P.endAt=Date.now()+P.total;render()}
 function endRest(){const e=P.ex[P.i];if(SESS[P.key].auto&&e.t)hold();else P.phase='ready';annonce();render()}
 function finish(){const l=day(),k=P.key;if(k.startsWith('mob'))l.mob=1;else if(k==='brk')l.brk=(l.brk||0)+1;else l.sport=1;
-  const ups=[];for(const e of P.ex)if(e.tr){const r=progress(sk(e.tr),!P.fail[e.tr],TR[e.tr].lv.map(rng));if(r.up)ups.push(TR[e.tr].name);S.skills[e.tr]={lvl:r.lvl,cur:r.cur}}
+  const ups=[],adj=[];if(SESS[k].c==='sport')for(const e of P.ex){const sets=P.log[e.n]||[],u=e.t?' s':' rép.';
+    if(e.tr){const o=sk(e.tr),r=adapt(o,sets,TR[e.tr].lv.map(rng));S.skills[e.tr]={lvl:r.lvl,cur:r.cur};
+      if(r.up){ups.push(TR[e.tr].name);adj.push(`${TR[e.tr].name} : palier suivant, ${TR[e.tr].lv[r.lvl][0]}`)}else if(r.cur!==o.cur)adj.push(`${e.n} : ${o.cur} → ${r.cur}${u}`)}
+    else{const b=(S.sx?.[k]||baseEx(k)).find(x=>x.n===e.n)||e,base=b.t||b.r,cur=e.t||e.r,R=[[base,b.t?base+60:base*2,b.t?5:1]],r=adapt({lvl:0,cur},sets,R);
+      if(r.cur!==cur){(S.acc=S.acc||{})[e.n]=r.cur;adj.push(`${e.n} : ${cur} → ${r.cur}${u}`)}}}
   const nr=[];if(SESS[k].c==='sport'){S.hist=(S.hist||[]).concat({d:dkey(),k,ex:P.log}).slice(-300);S.rec=S.rec||{};
     for(const[n,v]of Object.entries(P.log)){const m=Math.max(...v);if(m>(S.rec[n]||0)){if(S.rec[n])nr.push(n);S.rec[n]=m}}}
-  S.best=Math.max(S.best,streak(S.log));save();P.phase='done';P.ups=ups;P.nr=nr;wake(false);beep(3);
+  S.best=Math.max(S.best,streak(S.log));save();P.phase='done';P.ups=ups;P.nr=nr;P.adj=adj;wake(false);beep(3);
   say(ups.length?`Séance terminée. Nouveau palier : ${ups.join(', ')}.`:nr.length?'Séance terminée. Nouveau record.':'Séance terminée. Bien joué.');render()}
 
 // ---------- minuteur (séance + focus), basé sur l'heure de fin pour survivre à la mise en veille ----------
@@ -293,8 +312,9 @@ function upd(id,left,total){document.querySelectorAll(`[data-clock="${id}"]`).fo
   const r=document.querySelector(`[data-ring="${id}"]`);if(r&&total)r.style.setProperty('--p',left/total)}
 function tick(){const now=Date.now();
   if(P&&(P.phase==='rest'||P.phase==='hold')){const left=P.endAt-now;
-    if(left<=0){if(P.phase==='hold'){beep(2);setDone(true)}else{beep(1);endRest()}}
+    if(left<=0){if(P.phase==='hold'){beep(2);if(SESS[P.key].auto)setDone(true);else{P.phase='over';P.overAt=now;say('Objectif atteint. Tiens encore si tu peux.');render()}}else{beep(1);endRest()}}
     else{upd('p',left,P.total);const sec=Math.ceil(left/1000);if(sec<=3&&sec!==P.cd){P.cd=sec;say(String(sec))}}}
+  if(P?.phase==='over'){const el=document.querySelector('[data-clock="o"]');if(el)el.textContent='+'+fmt(now-P.overAt)}
   if(S.timer){const left=S.timer.endAt-now;
     if(left<=0){const t=S.timer;S.timer=null;if(t.kind==='focus'){const l=day();l.focus=(l.focus||0)+1;l.fmin=(l.fmin||0)+t.min;after=true;say('Bloc terminé. Bouge un peu.')}else say('Pause terminée.');save();beep(3);render()}
     else upd('f',left,S.timer.min*60000)}}
@@ -337,12 +357,19 @@ function sport(){const td=new Date().getDay(),L=['D','L','M','M','J','V','S'];
   <div class="wk">${week}</div>
   <h3>Séances</h3>
   ${['push','pull','legs','mob','brk'].map(k=>`<button class="t ${SESS[k].c} hero" data-a="start:${k}"><div><p class="lbl">${SESS[k].name}</p><p class="mut">${est(k)} min · ${exList(k).map(e=>e.n.split(' (')[0].split(',')[0]).slice(0,3).join(', ')}…</p></div><span class="play">${I.play}</span></button>`).join('')}
+  <details class="t" style="margin-top:14px"><summary>Comment marche le programme</summary><div class="mut" style="margin-top:8px;line-height:1.55">
+    <p><b>La semaine.</b> Push (pousser), Pull (tirer) et Jambes tournent sur 6 jours, plus 1 jour de repos. La mobilité se fait tous les jours : elle prend 1 exercice par zone et change chaque jour.</p>
+    <p style="margin-top:8px"><b>Les progressions.</b> Chaque mouvement clé (pompe, tirage, squat, ischios, dips, handstand, L-sit, gainage) a 6 paliers, du plus facile au plus dur. Chaque palier a une fourchette, par exemple 3 × 5 → 8.</p>
+    <p style="margin-top:8px"><b>Les objectifs s'adaptent.</b> Pendant la série, ajuste le compteur avec +1 / −1 selon ce que tu as vraiment fait. À la fin de la séance : toutes les séries réussies → l'objectif suivant devient ta série la plus faible + 1. Si tu en fais plus, ça monte donc plus vite. Au-delà du haut de la fourchette, tu passes au palier suivant. Raté de peu : objectif gardé. Raté nettement : il baisse d'un cran. Pour les tenues, continue après le bip : le temps en plus compte.</p>
+    <p style="margin-top:8px"><b>Les accessoires</b> (face pull, Pallof, mollets…) s'adaptent pareil, jusqu'au double de leur objectif de départ.</p>
+    <p style="margin-top:8px"><b>Le repos</b> dépend du type d'exercice : plus long pour les progressions (force), plus court pour les accessoires et le gainage. Pendant le repos, ±15 s.</p>
+    <p style="margin-top:8px"><b>La série de jours</b> compte si la mobilité ET la séance du jour sont faites (le dimanche, la mobilité suffit).</p></div></details>
   <h3>Personnaliser</h3><div class="t">
     ${[1,2,3,4,5,6,0].map(d=>`<div class="row"><span>${JOURS[d]}</span><select data-plan="${d}" aria-label="Séance du ${JOURS[d]}">${['push','pull','legs','rest'].map(k=>`<option value="${k}"${plan()[d]===k?' selected':''}>${k==='rest'?'Repos':SESS[k].name}</option>`).join('')}</select></div>`).join('')}
     <div class="row"><span>J'ai une barre de traction</span><button class="pill" data-a="bar">${S.bar?'Oui':'Non'}</button></div>
     <div class="row"><span>Coach vocal</span><button class="pill" data-a="voice">${S.voice===false?'Non':'Oui'}</button></div>
-    <p class="lbl" style="margin-top:14px">Repos entre les séries</p>
-    <div class="seg">${[45,60,75,90,120].map(r=>`<button class="${(S.rest||75)===r?'on':''}" data-a="rest:${r}">${r} s</button>`).join('')}</div>
+    <p class="lbl" style="margin-top:14px">Repos entre les séries</p><p class="mut">Fais défiler. Chaque exercice peut aussi avoir son propre repos (Modifier les exercices).</p>
+    <div class="wheels"><div><p>Progressions</p>${wheel('rm',range(30,300,15),restMain(),mmss)}</div><div><p>Accessoires</p>${wheel('ra',range(15,180,15),restAcc(),mmss)}</div><div><p>Gainage, tenues</p>${wheel('rc',range(15,180,15),restCore(),mmss)}</div></div>
     <div class="grid">${['push','pull','legs'].map(k=>`<button class="t sport" data-a="edit:${k}"><p class="lbl">${SESS[k].name}</p><p class="mut">Modifier les exercices</p></button>`).join('')}</div></div>
   <h3>Mobilité par zone</h3><p class="mut">La mobilité du jour prend un exercice par zone. Ici, travaille une zone en entier.</p>
   <div class="grid">${MOB.map(g=>`<button class="t mob" data-a="start:mob-${g.id}"><p class="lbl">${g.name}</p><p class="mut">${g.ex.length} exercices · ${est('mob-'+g.id)} min</p></button>`).join('')}</div>
@@ -370,6 +397,16 @@ function work(){const l=S.log[dkey()]||{},t=S.timer,brk=S.pomo===50?10:5;
   <form id="hf"><input type="text" id="hn" placeholder="Méditer 5 min" maxlength="40"><button>Ajouter</button></form><p class="err" id="he"></p></div>`}
 
 const JOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+// Roulette : liste qui défile et se cale sur une valeur (scroll-snap). La valeur est enregistrée quand le défilement s'arrête.
+const wheel=(key,vals,cur,f=v=>v)=>`<div class="wheel" data-wheel="${key}"><div class="pad"></div>${vals.map(v=>`<div data-v="${v}" class="${String(v)===String(cur)?'on':''}">${f(v)}</div>`).join('')}<div class="pad"></div></div>`;
+const range=(a,b,st)=>Array.from({length:Math.floor((b-a)/st)+1},(_,i)=>a+i*st);
+const mmss=v=>v==='auto'?'Auto':v<60?v+' s':`${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`;
+const WH={rm:v=>S.restMain=+v,ra:v=>S.restAcc=+v,rc:v=>S.restCore=+v,
+  ext:(v,i)=>{const e=sxl(edit)[+i];e.t=+v;delete S.acc?.[e.n]},exr:(v,i)=>{const e=sxl(edit)[+i];if(v==='auto')delete e.rest;else e.rest=+v}};
+function initWheels(){document.querySelectorAll('.wheel').forEach(w=>{const it=[...w.querySelectorAll('[data-v]')],i=it.findIndex(x=>x.classList.contains('on'));if(i>=0)w.scrollTop=i*44})}
+let wt;document.addEventListener('scroll',ev=>{const w=ev.target;if(!w.classList?.contains('wheel'))return;clearTimeout(wt);wt=setTimeout(()=>{
+  const items=[...w.querySelectorAll('[data-v]')],it=items[Math.max(0,Math.min(items.length-1,Math.round(w.scrollTop/44)))];
+  items.forEach(x=>x.classList.toggle('on',x===it));const[k,i]=w.dataset.wheel.split(':');WH[k]?.(it.dataset.v,i);save()},140)},true);
 const stp=(i,f,v)=>`<span><button class="stp" data-a="exset:${i},${f},-1" aria-label="Moins">−</button> <b style="display:inline-block;min-width:34px;text-align:center">${v}</b> <button class="stp" data-a="exset:${i},${f},1" aria-label="Plus">+</button></span>`;
 const sxl=k=>{S.sx=S.sx||{};return S.sx[k]=S.sx[k]||baseEx(k).map(e=>({...e}))};
 function editor(){const k=edit,list=S.sx?.[k]||baseEx(k),cur=exList(k);
@@ -377,7 +414,10 @@ function editor(){const k=edit,list=S.sx?.[k]||baseEx(k),cur=exList(k);
   <p class="mut" style="margin-top:4px">Les exercices « progression » suivent ton palier tout seuls.</p>
   ${list.map((e,i)=>`<div class="t sport"><div class="top"><p style="font-weight:600">${e.tr?'Progression · '+TR[e.tr].name:e.n}</p><button class="mut" data-a="exdel:${i}" aria-label="Retirer" style="font-size:20px;padding:0 4px">×</button></div>
     ${e.tr?`<p class="mut">${cur[i].n} · ${cur[i].s} × ${cur[i].r?cur[i].r+' rép.':cur[i].t+' s'}</p>`
-      :`<div class="row"><span class="mut">Séries</span>${stp(i,'s',e.s)}</div><div class="row"><span class="mut">${e.t?'Secondes':'Répétitions'}</span>${stp(i,e.t?'t':'r',e.t||e.r)}</div>`}
+      :`<div class="row"><span class="mut">Séries</span>${stp(i,'s',e.s)}</div>${e.t?'':`<div class="row"><span class="mut">Répétitions de départ</span>${stp(i,'r',e.r)}</div>`}
+        ${S.acc?.[e.n]?`<p class="mut">Objectif actuel ajusté par tes séances : ${S.acc[e.n]}${e.t?' s':' rép.'}</p>`:''}`}
+    <div class="wheels" style="grid-template-columns:${e.t&&!e.tr?'1fr 1fr':'1fr'}">${e.t&&!e.tr?`<div><p>Durée</p>${wheel('ext:'+i,range(5,180,5),e.t,v=>v+' s')}</div>`:''}
+      <div><p>Repos après chaque série</p>${wheel('exr:'+i,['auto',...range(15,300,15)],e.rest??'auto',mmss)}</div></div>
     ${i?`<button class="mut" data-a="exup:${i}" style="margin-top:6px">↑ Monter</button>`:''}</div>`).join('')}
   <div class="t"><p class="lbl">Ajouter un exercice</p><select id="exadd" style="max-width:100%;width:100%;margin-top:8px"><option value="">Choisir…</option>
     ${Object.entries(TR).filter(([id])=>!list.some(e=>e.tr===id)).map(([id,t])=>`<option value="tr:${id}">Progression · ${t.name}</option>`).join('')}
@@ -423,12 +463,15 @@ function player(){const s=SESS[P.key],e=P.ex[P.i];
     return`<div class="pl ${s.c}"><div class="grow"></div><div class="ring"><div><b style="font-size:44px">${I.check.replace(/16/g,'64')}</b></div></div><h1>${s.name} terminé</h1>
     ${P.ups.length?`<p style="margin-top:8px;font-weight:600;color:var(--c)">Palier suivant débloqué : ${P.ups.join(', ')}</p>`:''}
     ${P.nr.length?`<p style="margin-top:8px;font-weight:600;color:var(--c)">Nouveau record : ${P.nr.map(n=>n+' · '+S.rec[n]+unit(n)).join(', ')}</p>`:''}
-    ${f.length?`<p class="mut" style="margin-top:8px">Séries pas toutes réussies (${f.join(', ')}) : cette séance ne compte pas pour le palier.</p>`:''}
+    ${P.adj?.length?`<p class="lbl" style="margin-top:14px">Prochaine séance</p><ul class="adj">${P.adj.map(a=>`<li>${a}</li>`).join('')}</ul>`:''}
     <div class="grow"></div><button class="btn" data-a="close">Retour</button></div>`}
   const head=`<div class="top"><button class="mut" data-a="quit" style="font-size:15px">Quitter</button><span class="mut">${s.name} · exercice ${P.i+1}/${P.ex.length}</span></div>${bars(P.ex.length,P.i,P.i)}`;
   let mid;
   if(P.phase==='rest')mid=`<p class="mut" style="margin-top:20px">Repos</p><div class="ring" data-ring="p" style="--p:${(P.endAt-Date.now())/P.total}"><div><b data-clock="p">${fmt(P.endAt-Date.now())}</b></div></div>
+    <div class="row3" style="margin:0 auto 10px;max-width:300px"><button data-a="addrest:-15" aria-label="15 secondes de moins">−15 s</button><span class="mut" style="text-align:center">repos</span><button data-a="addrest:15" aria-label="15 secondes de plus">+15 s</button></div>
     <p class="mut">Ensuite</p><h2>${e.n}</h2><p class="mut">série ${P.set} sur ${e.s}</p>${fiche(e.n)}<div class="grow"></div><button class="btn ghost" data-a="skip">Passer le repos</button>`;
+  else if(P.phase==='over')mid=`<p class="mut" style="margin-top:20px">Objectif atteint</p><h2>${e.n}</h2><div class="ring" style="--p:1"><div><b data-clock="o">+0:00</b><p class="mut">en plus</p></div></div>
+    ${fiche(e.n)}<div class="grow"></div><button class="btn acc" data-a="next">J'ai lâché</button>`;
   else if(P.phase==='hold')mid=`<p class="mut" style="margin-top:20px">${e.s>1?`Série ${P.set} sur ${e.s}`:'Tiens la position'}</p><h2>${e.n}</h2><div class="ring" data-ring="p" style="--p:${(P.endAt-Date.now())/P.total}"><div><b data-clock="p">${fmt(P.endAt-Date.now())}</b></div></div>
     ${fiche(e.n)}<div class="grow"></div>${s.auto?`<button class="btn ghost" data-a="next">Exercice suivant</button>`:`<button class="btn ghost" data-a="drop">Lâché avant la fin</button>`}`;
   else if(e.r)mid=`<p class="mut" style="margin-top:20px">${e.s>1?`Série ${P.set} sur ${e.s}`:'Répétitions'}</p><h2>${e.n}</h2><div class="ring" style="--p:${Math.min(1,P.reps/e.r)}"><div><b>${P.reps}</b><p class="mut">objectif ${e.r}</p></div></div>
@@ -440,7 +483,7 @@ function mountAnim(){const el=[...document.querySelectorAll('[data-anim]')].find
 document.addEventListener('toggle',e=>{const el=e.target.open&&e.target.querySelector?.('[data-anim]');if(el)window.Anim?.mount(el,el.dataset.anim)},true);
 function render(){const app=document.getElementById('app'),nav=document.getElementById('nav');
   if(P){app.innerHTML=player();nav.style.display='none';mountAnim();return}
-  nav.style.display='';app.innerHTML=edit?editor():{home,sport,work,stats}[tab]();mountAnim();
+  nav.style.display='';app.innerHTML=edit?editor():{home,sport,work,stats}[tab]();mountAnim();initWheels();
   nav.innerHTML=[['home',"Aujourd'hui"],['sport','Sport'],['work','Travail'],['stats','Suivi']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab:${k}">${n}</button>`).join('')}
 
 // ---------- actions ----------
@@ -449,7 +492,8 @@ const A={
   lvl:v=>{const[id,d]=v.split(','),l=Math.min(5,Math.max(0,sk(id).lvl+(+d)));S.skills[id]={lvl:l,cur:rng(TR[id].lv[l])[0]};save();render()},
   bar:()=>{S.bar=!S.bar;save();render()}, voice:()=>{S.voice=S.voice===false;save();render();if(S.voice!==false)say('Coach vocal activé')},
   rest:v=>{S.rest=+v;save();render()}, edit:v=>{edit=v||null;scrollTo(0,0);render()},
-  exset:v=>{const[i,f,d]=v.split(','),e=sxl(edit)[+i];e[f]=Math.max(1,e[f]+(+d)*(f==='t'?5:1));save();render()},
+  exset:v=>{const[i,f,d]=v.split(','),e=sxl(edit)[+i];e[f]=Math.max(1,e[f]+(+d)*(f==='t'?5:1));delete S.acc?.[e.n];save();render()},
+  addrest:v=>{P.endAt+=(+v)*1000;P.total=Math.max(1000,P.total+(+v)*1000);if(P.endAt<Date.now()+1000)P.endAt=Date.now()+1000;tick()},
   exdel:v=>{const l=sxl(edit);if(l.length<2)return;l.splice(+v,1);save();render()},
   exup:v=>{const l=sxl(edit),i=+v;[l[i-1],l[i]]=[l[i],l[i-1]];save();render()},
   exreset:()=>{if(confirm('Revenir au programme de base pour cette séance ?')){delete S.sx[edit];save();render()}},
@@ -493,10 +537,14 @@ if(location.hash==='#test'){const log={},t=new Date('2026-12-02T10:00');// mercr
   log['2026-12-02']={mob:1};console.assert(streak(log,t)===3,'mobilité seule ne valide pas un jour de séance');
   log['2026-12-02'].sport=1;console.assert(streak(log,t)===4,'aujourd\'hui validé');
   log['2026-11-30']={mob:1};console.assert(streak(log,t)===2,'trou lundi');
-  const R=[[5,8,1],[5,8,1],[10,20,5],[5,8,1],[5,8,1],[3,5,1]];let s={lvl:0,cur:5};
-  s=progress(s,true,R);console.assert(s.cur===6&&s.lvl===0,'+1 rép.');s=progress(s,false,R);console.assert(s.cur===6,'échec : on garde');
-  s={lvl:0,cur:8};s=progress(s,true,R);console.assert(s.lvl===1&&s.cur===5&&s.up,'palier suivant en bas de fourchette');
-  s=progress({lvl:2,cur:15},true,R);console.assert(s.cur===20,'+5 s');console.assert(progress({lvl:5,cur:5},true,R).lvl===5,'max');
+  const R=[[5,8,1],[5,8,1],[10,20,5],[5,8,1],[5,8,1],[3,5,1]];
+  console.assert(adapt({lvl:0,cur:5},[5,5,5],R).cur===6,'+1 rép.');
+  console.assert(adapt({lvl:0,cur:5},[7,7,6],R).cur===7,'en faire plus : série la plus faible + 1');
+  console.assert(adapt({lvl:0,cur:6},[6,5,5],R).cur===6,'raté de peu : gardé');
+  console.assert(adapt({lvl:0,cur:7},[6,4,3],R).cur===6,'raté net : baisse');
+  const u=adapt({lvl:0,cur:7},[9,9,9],R);console.assert(u.lvl===1&&u.cur===5&&u.up,'au-dessus du haut : palier suivant');
+  console.assert(adapt({lvl:2,cur:15},[15,23,15],R).cur===20,'tenue +5 s');console.assert(adapt({lvl:2,cur:10},[17,18,17],R).cur===20,'tenue : arrondi au-dessus');
+  console.assert(adapt({lvl:5,cur:5},[6,6,6],R).lvl===5,'max');
   console.assert(rng(['x',3,8])[0]===5&&rng(['x',3,null,30])[0]===15,'fourchettes');
   console.log('Forme : tests terminés')}
 </script>
