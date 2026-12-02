@@ -139,6 +139,25 @@ const S={
  'Cercles de chevilles':{k:[{hp:[0,45],kn:[0,70],an:[0,30]},{hp:[0,45],kn:[0,70],hr:[0,15]},{hp:[0,45],kn:[0,70],an:[0,-20]},{hp:[0,45],kn:[0,70],hr:[0,-15]}],d:.7,h:0,c:[['footL',0]]},
 };
 
+// ---------- familles de mouvement (variantes) et muscles travaillés ----------
+const FAMS=[['pousser-v','Pousser vers le haut',/Pike|Handstand|Planche au mur/,'Shoulder Arm ForeArm'],
+ ['pousser','Pousser',/^Pompes(?! scapulaires)/,'Spine2 Arm ForeArm'],
+ ['dips','Dips',/Dips|Appui entre/,'Spine2 Arm ForeArm'],['triceps','Triceps',/triceps/,'ForeArm Arm'],
+ ['tirer-v','Tirer vers le bas',/Traction|Suspension|Tirage vertical/,'Spine1 Spine2 Shoulder Arm'],
+ ['tirer','Tirer',/Rowing|Tirage sous/,'Spine1 Spine2 Shoulder Arm'],
+ ['epaules','Épaules',/Face pull|Écartés|Rotation externe|Pompes scapulaires|Dislocations|Glissements|Ouverture de poitrine|Posture de l'enfant/,'Shoulder Arm'],
+ ['biceps','Biceps',/Curl/,'Arm'],['lsit','Compression, L-sit',/L-sit|Appui sur poignées|compression/,'Spine Hips UpLeg'],
+ ['chevilles','Chevilles',/Squat profond|Genou au-dessus|chevilles/,'Leg Foot'],
+ ['ischios-mob','Ischios (mobilité)',/toucher d'orteils|Écart assis/,'UpLeg Leg'],
+ ['squat','Squat, fentes',/Squat|Fente bulgare|Pistol|Fentes/,'UpLeg Leg Hips'],
+ ['ischios','Ischios, fessiers',/Pont fessier|Soulevé|Glissade|Nordic|Hyperextension/,'UpLeg Hips'],
+ ['gainage','Gainage',/Gainage|Hollow|Dead bug|Body saw|Rollout|Planche bras|Planche latérale|Bird dog|Pallof|Superman/,'Spine Spine1 Hips'],
+ ['mollets','Mollets',/Mollets/,'Leg Foot'],['fessier-moyen','Fessier moyen',/Marche latérale/,'Hips UpLeg'],
+ ['cou','Cou',/nuque|menton/,'Neck Head'],['poignets','Poignets',/Poignets|poignets|Cercles d'épaules|Cercles de coudes/,'ForeArm Hand'],
+ ['dos','Colonne',/Cat-cow|thoraciques|Chien tête|Pont facile/,'Spine Spine1 Spine2'],
+ ['hanches','Hanches',/90\/90|fléchisseurs|Fente basse|World|Grenouille|Papillon/,'Hips UpLeg']];
+const famOf=n=>{const f=FAMS.find(f=>f[2].test(n));return f?{id:f[0],label:f[1],bones:f[3]}:null};
+
 // ---------- moteur ----------
 let T,R,scene,cam,root,light,mat,pmat,bmat,propsG,bands=[],spec,anchorZ,anchorX,curName,box,t0,raf,loading,failed,frameC,frameD;
 const B={},M={},SIDES=['L','R'];
@@ -150,7 +169,11 @@ const V=()=>new T.Vector3();
 function init(){
  R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:location.hash==='#anims'});
  R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.92;
- R.domElement.style.cssText='width:100%;height:100%;display:block';
+ R.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab';
+ // glisser horizontalement pour tourner autour du corps, double-toucher pour revenir à la vue de départ
+ let px=null;const el=R.domElement;el.addEventListener('pointerdown',e=>{px=e.clientX;el.setPointerCapture?.(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(px==null)return;yawU+=(e.clientX-px)*.012;px=e.clientX});
+ el.addEventListener('pointerup',()=>px=null);el.addEventListener('pointercancel',()=>px=null);el.addEventListener('dblclick',()=>yawU=0);
  scene=new T.Scene();cam=new T.PerspectiveCamera(28,1.6,.1,60);
  scene.add(new T.HemisphereLight('#ffffff','#a89c8c',1.2));
  light=new T.DirectionalLight('#fff6ea',2.4);light.castShadow=true;light.shadow.mapSize.set(2048,2048);light.shadow.bias=-.0004;light.shadow.normalBias=.02;light.shadow.radius=6;
@@ -242,7 +265,8 @@ function fitCam(bb,zs){
  bb.expandByScalar(.22);frameC=bb.getCenter(V());const sz=bb.getSize(V());
  const t=Math.tan(14*D);frameD=Math.max(sz.y/(2*t),sz.z/(2*t*cam.aspect))*.88+sz.x*.3;frameD=Math.max(frameD,1.9);frameC.zs=zs;
  light.position.set(frameC.x+1.5,frameC.y+4,frameC.z+2*zs);light.target.position.copy(frameC)}
-function camAt(t){const a=Math.sin(t*.3)*.12,dir=V().set(Math.cos(a),.3,frameC.zs*.55+Math.sin(a)*.4).normalize();cam.position.copy(frameC).addScaledVector(dir,frameD);cam.lookAt(frameC)}
+let SPD=1,tA=0,lastNow=0,yawU=0,bodyMat,colAttr=[];
+function camAt(t){const a=Math.sin(t*.3)*.12+yawU,dir=V().set(Math.cos(a),.3,frameC.zs*.55+Math.sin(a)*.4).normalize();cam.position.copy(frameC).addScaledVector(dir,frameD);cam.lookAt(frameC)}
 
 let segs,total,flow,freeArms;
 function overlap(p,t){const q=poseAt(Math.max(0,t-.07));p.hd=g(q,'hd')+(g(p,'hd')-g(poseAt(t),'hd'));
@@ -260,7 +284,8 @@ const live=(p,t)=>{const b=Math.sin(t*1.7);return{...p,sp:g(p,'sp')+1.2*b,se:g(p
 function poseAt(t){let r=t%total;const K=spec.k,n=K.length;for(let i=0;i<n;i++){const[h,d]=segs[i];if(r<h)return K[i];r-=h;
  if(r<d)return flow?cr(K[(i+n-1)%n],K[i],K[(i+1)%n],K[(i+2)%n],r/d):lerp(K[i],K[(i+1)%n],ease(r/d));r-=d}return K[0]}
 function draw(t){if(last)mixer.setTime(t%last.duration);else{solve(overlap(live(poseAt(t),t),t));updBands();if(body)retarget()}camAt(t);R.render(scene,cam)}
-function loop(now){raf=null;if(!R.domElement.isConnected||document.hidden)return;draw((now-t0)/1000);raf=requestAnimationFrame(loop)}
+// temps accumulé : le ralenti ne fait pas sauter l'animation
+function loop(now){raf=null;if(!R.domElement.isConnected||document.hidden){lastNow=0;return}tA+=lastNow?Math.min(.1,(now-lastNow)/1000)*SPD:0;lastNow=now;draw(tA);raf=requestAnimationFrame(loop)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&R?.domElement.isConnected&&!raf)raf=requestAnimationFrame(loop)});
 
 async function ready(){if(!T&&!failed){loading=loading||import('three').then(async m=>{T=m;init();
@@ -278,7 +303,10 @@ const seg=s=>s==='root'?root:B[s];
 function findBone(n){let r;chr.traverse(o=>{if(!r&&o.isBone&&o.name.replace(/^mixamorig\d*:?/,'')===n)r=o});return r}
 async function loadChar(){
  if(chr!==undefined)return chr;chr=null;
- try{const c=(await new(await import(GLTF)).GLTFLoader().loadAsync('mixamo/personnage.glb')).scene;c.scale.setScalar(.01);c.traverse(o=>{if(o.isMesh){o.material=mat;o.castShadow=true;o.frustumCulled=false}});
+ try{const c=(await new(await import(GLTF)).GLTFLoader().loadAsync('mixamo/personnage.glb')).scene;c.scale.setScalar(.01);bodyMat=new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.55});
+  c.traverse(o=>{if(o.isMesh){o.material=o.isSkinnedMesh?bodyMat:mat;o.castShadow=true;o.frustumCulled=false;
+   if(o.isSkinnedMesh){const n=o.geometry.attributes.position.count,a=new T.BufferAttribute(new Float32Array(n*3),3);o.geometry.setAttribute('color',a);
+    colAttr.push([a,o.geometry.attributes.skinIndex,o.geometry.attributes.skinWeight,o.skeleton.bones.map(b=>b.name.replace(/^mixamorig\d*:?/,''))])}}});
   scene.add(c);c.updateMatrixWorld(true);chr=c;mixer=new T.AnimationMixer(c);
   for(const[n]of MAPS)if(!(BM[n]=findBone(n)))throw n;
   for(const[n]of MAPS)PAR[n]=Object.keys(BM).find(m=>BM[m]===BM[n].parent);
@@ -316,19 +344,30 @@ function retarget(){const W={},bq=BM.Hips.parent.getWorldQuaternion(QI());
 function restBind(){mixer.stopAllAction();for(const[o,p,q]of bindPose){o.position.copy(p);o.quaternion.copy(q)}}
 async function mixClip(name){const f=MIX[name];if(!f||miss.has(f)||!body)return null;
  try{return clips[f]=clips[f]||(await loadFBX(f)).animations.reduce((a,b)=>b.duration>a.duration?b:a)}catch{miss.add(f);return null}}
+// Colore les zones travaillées (poids de peau des os concernés) dans la couleur d'accent
+function muscles(name){if(!colAttr.length)return;const f=famOf(name),want=new Set((f?f.bones:'').split(' ').filter(Boolean).flatMap(b=>/^(Spine|Hips|Neck|Head)/.test(b)?[b]:['Left'+b,'Right'+b])),
+ base=new T.Color(COL().body),acc=new T.Color(dark()?'#D07A4F':'#C8663A'),c=new T.Color();
+ for(const[a,si,sw,names]of colAttr){const hit=names.map(n=>want.has(n));for(let i=0;i<a.count;i++){let w=0;for(let j=0;j<4;j++)if(hit[si.getComponent(i,j)])w+=sw.getComponent(i,j);
+  c.copy(base).lerp(acc,Math.min(1,w)*.75);a.setXYZ(i,c.r,c.g,c.b)}a.needsUpdate=true}}
 function useMix(clip){root.visible=false;if(propsG){scene.remove(propsG);propsG=null}bands=[];chr.visible=true;restBind();const a=mixer.clipAction(clip);a.play();
  const bb=new T.Box3();for(let t=0;t<clip.duration;t+=clip.duration/8){mixer.setTime(t);chr.updateMatrixWorld(true);chr.traverse(o=>{if(o.isBone)bb.expandByPoint(o.getWorldPosition(V()))})}
- mixer.setTime(0);fitCam(bb,1)}
+ mixer.setTime(0);fitCam(bb,1);muscles(curName)}
 function useProc(name){if(chr){chr.visible=body;if(body)restBind()}root.visible=!body;
  const sp=S[name],pr=(sp.pr||[]).map(q=>q.t);grip=!!sp.grip||pr.some(t=>t==='band'||t==='bar'||t==='par');
  flat=!grip&&(sp.c||[]).some(([n,h])=>/^hand/.test(n)&&h!=null&&h<.8);
  for(const X of SIDES)M['hand'+X].position.y=flat?-.025:-.06; // main à plat : le poignet descend près du sol
- setup(name);frameCam()}
+ setup(name);frameCam();if(body)muscles(name);trail()}
+// Trace sur un cycle le trajet de la main, du pied, de la tête ou du bassin qui bouge le plus
+function trail(){if(!propsG)return;const C=['handL','handR','footL','footR','head','pelvis'],pts=Object.fromEntries(C.map(c=>[c,[]]));
+ for(let i=0;i<=40;i++){solve(poseAt(total*i/40));for(const c of C)pts[c].push(M[c].getWorldPosition(V()))}
+ const len=a=>a.reduce((s,p,i)=>i?s+p.distanceTo(a[i-1]):0,0),best=C.reduce((b,c)=>len(pts[c])>len(pts[b])?c:b,C[0]);
+ if(len(pts[best])<.2)return;const g=new T.BufferGeometry().setFromPoints(pts[best]);
+ propsG.add(new T.Line(g,new T.LineBasicMaterial({color:dark()?'#D07A4F':'#C8663A',transparent:true,opacity:.6})))}
 
 async function mount(el,name){
  if(!S[name]||!await ready()||!el.isConnected){el.classList.add('off');return}
  box=el;el.appendChild(R.domElement);const w=el.clientWidth||300,h=el.clientHeight||200;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
- if(name!==curName){curName=name;t0=performance.now();await loadChar();last=await mixClip(name);if(curName!==name)return;
+ if(name!==curName){curName=name;tA=0;yawU=0;await loadChar();last=await mixClip(name);if(curName!==name)return;
   if(last)useMix(last);else useProc(name)}
  else if(!last)frameCam();
  if(!raf)raf=requestAnimationFrame(loop)}
@@ -337,5 +376,5 @@ async function sheet(el){if(!await ready())return;await loadChar();last=null;R.s
  for(const name of Object.keys(S)){useProc(name);const row=document.createElement('div');row.style.cssText='display:flex;gap:4px;align-items:center;margin:4px 0;font:11px sans-serif';
   for(const p of spec.k){solve(p);updBands();if(body)retarget();camAt(0);R.render(scene,cam);const i=new Image();i.src=R.domElement.toDataURL();i.width=240;row.appendChild(i)}
   row.append(name);el.appendChild(row)}}
-window.Anim={mount,sheet,names:Object.keys(S)};
+window.Anim={mount,sheet,names:Object.keys(S),famOf,toggleSlow:()=>{SPD=SPD<1?1:.4;return SPD<1}};
 })();
