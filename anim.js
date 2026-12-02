@@ -28,6 +28,9 @@ const LU={hp:[90,-10],kn:[90,100],an:[0,-30]};
 const LR={...HF,sh:[20,175],el:[30,0]},LR2={...LR,hp:[75,-30],kn:[100,85],sp:-8};
 const WG={p:65,hp:[115,-5],kn:[105,10],an:[-25,50],sh:[95,95]},WG2={...WG,sh:[95,175],sa:[0,30],tw:-35};
 const GK={...HF,p:8,hp:[95,-20],kn:[125,85],an:[-35,60]};
+const DB={p:-90,sh:90,hp:90,kn:90};
+const TWO=[{t:'chair',at:'handL',h:.45,dir:-1,x:1,xo:.2},{t:'chair',at:'handR',h:.45,dir:-1,x:1,xo:-.2}];
+const DIPB={p:20,sh:-45,el:90,hp:40,kn:90};
 const mir=o=>{const r={};for(const k in o)r[k]=Array.isArray(o[k])?[o[k][1],o[k][0]]:o[k];return r};
 const F=[['hand',0],['toe',0]];
 const S={
@@ -81,6 +84,35 @@ const S={
  'Ouverture de poitrine, bras en arrière':{k:[{sh:-5},{sh:-55,sa:-10,sp:-8,hd:-15}],h:[.3,1.2],c:[['foot',0]]},
  'Squat profond':{k:[{...SQ_B,sh:60,el:70,sa:20},{...SQ_B,p:38,sh:60,el:70,sa:25}],d:2,c:[['foot',0]]},
  'Rotations des poignets':{k:[{sh:80,el:60,wf:40},{sh:80,el:60,wz:40},{sh:80,el:60,wf:-40},{sh:80,el:60,wz:-40}],d:.6,h:0,c:[['foot',0]]},
+ 'Pompes déclinées (pieds sur une chaise)':{k:[PU_T,PU_B],c:[['hand',0],['toe',.45]],pr:[{t:'chair',at:'toe',h:.45,dir:-1}]},
+ 'Pompes pseudo-planche (poignées)':{k:[{p:80,sh:50,sa:10},{p:85,sh:-25,sa:15,el:105}],c:[['hand',.12],['toe',0]],pr:[{t:'par',at:'hand',h:.12}]},
+ 'Dips sur chaise, jambes tendues':{k:[{sh:-35,sa:8,hp:85},{sh:-75,sa:15,el:95,hp:85}],c:[['hand',.45],['heel',0]],pr:[{t:'chair',at:'hand',h:.45,dir:-1}]},
+ 'Dips sur chaise, pieds surélevés':{k:[{sh:-35,sa:8,hp:90},{sh:-75,sa:15,el:95,hp:90}],h:[.3,1.2],c:[['hand',.45],['heel',.45]],pr:[{t:'chair',at:'hand',h:.45,dir:-1},{t:'chair',at:'heel',h:.45,dir:1}]},
+ 'Appui entre deux chaises':{k:[{hp:30,kn:90,se:.04},{hp:30,kn:90,se:-.01}],d:1.2,h:.8,c:[['hand',.45]],pr:TWO},
+ 'Dips négatifs entre deux chaises':{k:[{hp:30,kn:90},DIPB],d:[3.5,.8],h:[.3,.5],c:[['hand',.45]],pr:TWO},
+ 'Dips entre deux chaises':{k:[{hp:30,kn:90},DIPB],d:1.2,h:[.3,1.2],c:[['hand',.45]],pr:TWO},
+ 'Pont fessier une jambe':{k:[{p:-88,hp:[70,60],kn:[110,0],sh:5},{p:-62,hp:[5,5],kn:[95,0],sh:5}],h:[.3,1],c:[['back',0],['footL',0]]},
+ 'Soulevé de terre une jambe':{k:[{sh:5},{p:80,hp:[80,0],kn:[15,0],an:[-10,10],sh:90}],d:1.4,h:.4,c:[['footL',0]]},
+ 'Glissade ischios (serviette)':{k:[{p:-60,hp:5,kn:95,sh:5},{p:-80,hp:5,kn:15,sh:5}],d:1.4,h:.3,c:[['back',0],['heel',0]]},
+ 'Nordic négatif (talons sous la table)':{k:[{kn:90,sh:10},{p:60,kn:30,sh:60}],d:[3,1],h:.4,c:[['knee',0]],pr:[{t:'table',at:'heel',h:.75,dir:-1}]},
+ 'Nordic négatif lent (5 s)':{k:[{kn:90,sh:10},{p:60,kn:30,sh:60}],d:[5,1],h:.4,c:[['knee',0]],pr:[{t:'table',at:'heel',h:.75,dir:-1}]},
+ 'Nordic curl':{k:[{kn:90,sh:10},{p:60,kn:30,sh:60}],d:[3,2.5],h:.4,c:[['knee',0]],pr:[{t:'table',at:'heel',h:.75,dir:-1}]},
+ 'Dead bug':{k:[DB,{...DB,sh:[170,90],hp:[90,20],kn:[90,0]},DB,{...DB,sh:[90,170],hp:[20,90],kn:[0,90]}],d:1,h:.3},
+ 'Body saw (serviette)':{k:[{p:85,sh:90,el:90},{p:85,sh:125,el:90}],d:1.3,h:.3,c:[['elbow',0],['toe',0]]},
+ 'Rollout à la serviette, à genoux':{k:[{p:55,sh:70,hp:55,kn:90,an:60},{p:85,sh:165,kn:90,an:60}],d:1.5,h:.4,c:[['knee',0],['hand',0]]},
+ 'Planche bras loin devant':{k:[{p:85,sh:140,el:60},{p:85,sh:140,el:60,sp:-3}],d:2,c:[['elbow',0],['toe',0]]},
+ 'Pompes scapulaires':{k:[{...PU_T,sp:8},{...PU_T,sp:-6}],d:.9,h:.3,c:F},
+ 'Tirage vertical élastique':{k:[{sa:160,sr:90,kn:10,hp:10,an:-5},{sa:55,sr:90,el:120,kn:10,hp:10,an:-5}],d:1.1,h:[.3,.6],c:[['foot',0]],pr:[{t:'band',from:'hand',ref:'hand',off:[0,.6,.25]}]},
+ 'Pallof press élastique':{k:[{sh:35,el:110,kn:15,hp:15,an:-10},{sh:90,kn:15,hp:15,an:-10}],d:1,h:[.3,1.5],c:[['foot',0]],pr:[{t:'band',from:'hand',ref:'hand',off:[1,0,0]}]},
+ 'Squat cossack':{k:[{ha:30,sh:10},{p:30,hp:[115,40],ha:[30,40],kn:[130,0],an:[-40,0],sh:80},{ha:30,sh:10},{p:30,hp:[40,115],ha:[40,30],kn:[0,130],an:[0,-40],sh:80}],d:1.2,h:.3,c:[['foot',null]]},
+ 'Hyperextension inversée (table)':{k:[{p:90,sh:178,hp:50,kn:30},{p:90,sh:178,hp:-5}],d:1.1,h:[.3,.8],c:[['hand',.87]],pr:[{t:'table',at:'pelvis',h:.75,dir:1}]},
+ 'Planche latérale':{k:[{rl:-72,sa:[90,0],el:[90,0]},{rl:-72,sa:[90,0],el:[90,0],sp:-3}],d:2,c:[['elbowL',0]]},
+ 'Écartés élastique (pull-apart)':{k:[{sh:90},{sh:62,sa:55},{sh:5,sa:88},{sh:62,sa:55}],d:.5,h:[.2,0,.6,0],c:[['foot',0]],pr:[{t:'band',from:'handL',to:'handR'}]},
+ 'Rotation externe élastique':{k:[{el:[90,0],sr:[-20,0],sh:5},{el:[90,0],sr:[60,0],sh:5}],d:1,h:[.2,.5],c:[['foot',0]],pr:[{t:'band',from:'handL',ref:'handL',off:[-.7,0,0]}]},
+ 'Bird dog':{k:[QU,{...QU,sh:[170,90],hp:[90,0],kn:[90,0],an:[60,0]},QU,{...QU,sh:[90,170],hp:[0,90],kn:[0,90],an:[0,60]}],d:1,h:[.2,.8,.2,.8]},
+ 'Mollets une jambe':{k:[{an:[-25,0],kn:[0,60]},{an:[35,0],kn:[0,60]}],c:[['toeL',.15]],pr:[{t:'step',at:'toeL'}]},
+ 'Marche latérale élastique':{k:[{p:15,hp:30,kn:40,an:-15,ha:4},{p:15,hp:30,kn:40,an:-15,ha:[22,4]}],d:.6,h:.2,c:[['footR',null]],pr:[{t:'band',from:'kneeL',to:'kneeR'}]},
+ 'Extension triceps élastique':{k:[{sh:10,el:100,sa:5},{sh:5,sa:5}],d:.9,h:[.2,.5],c:[['foot',0]],pr:[{t:'band',from:'hand',ref:'hand',off:[0,.9,.25]}]},
  'Inclinaisons latérales de la nuque':{k:[{hz:35},{hz:-35}],d:1.8,h:.8,c:[['foot',0]]},
  'Rétraction du menton':{k:[{hd:-8},{hd:12}],d:.8,h:.6,c:[['foot',0]]},
  'Glissements au mur (wall slides)':{k:[{sa:80,sr:90,el:95,kn:10,hp:10,an:-5},{sa:165,sr:90,el:15,kn:10,hp:10,an:-5}],d:1.4,c:[['foot',0]],pr:[{t:'wall',at:'back',dz:-.08}]},
@@ -101,9 +133,9 @@ const S={
 };
 
 // ---------- moteur ----------
-let T,R,scene,cam,root,light,mat,pmat,bmat,propsG,bands=[],spec,anchorZ,curName,box,t0,raf,loading,failed,frameC,frameD;
+let T,R,scene,cam,root,light,mat,pmat,bmat,propsG,bands=[],spec,anchorZ,anchorX,curName,box,t0,raf,loading,failed,frameC,frameD;
 const B={},M={},SIDES=['L','R'];
-const RAD={hand:.025,elbow:.045,knee:.055,heel:.02,toe:.02,foot:.02,butt:.06,back:.05,head:.11};
+const RAD={pelvis:.1,hand:.025,elbow:.045,knee:.055,heel:.02,toe:.02,foot:.02,butt:.06,back:.05,head:.11};
 const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches;
 const COL=()=>dark()?{body:'#B9B2A8',prop:'#5E6B7A',band:'#D07A4F'}:{body:'#D3CABD',prop:'#8E9AA8',band:'#B4592F'};
 const V=()=>new T.Vector3();
@@ -128,7 +160,7 @@ function grp(parent,x=0,y=0,z=0){const g=new T.Group();g.position.set(x,y,z);par
 function mark(parent,name,x,y,z){M[name]=grp(parent,x,y,z)}
 function build(){
  root=grp(scene);
- root.add(ball(.13,1.25,.85,.9));mark(root,'butt',0,-.05,-.05);
+ root.add(ball(.13,1.25,.85,.9));mark(root,'butt',0,-.05,-.05);mark(root,'pelvis',0,0,0);
  B.sp1=grp(root,0,.04,0);const ab=limb(.105,.2);ab.position.y=.11;ab.scale.set(1.15,1,.85);B.sp1.add(ab);
  B.sp2=grp(B.sp1,0,.2,0);const ch=limb(.14,.16);ch.position.y=.16;ch.scale.set(1.2,1,.8);B.sp2.add(ch);mark(B.sp2,'back',0,.2,-.11);
  B.nk=grp(B.sp2,0,.36,0);const nk=limb(.045,.06);nk.position.y=.04;B.nk.add(nk);
@@ -170,7 +202,7 @@ function solve(p){
  if(c.length&&c[0][1]!=null)y=c[0][1]-E(c[0][0]).y;
  else{y=1e9;for(const n in M){const w=M[n].getWorldPosition(V()).y-RAD[n.replace(/[LR]$/,'')];if(w<y)y=w}y=-y}
  root.position.y=y;
- if(c.length){const z=E(c[0][0]).z;if(anchorZ==null)anchorZ=z;root.position.z=anchorZ-z}
+ if(c.length){const e=E(c[0][0]);if(anchorZ==null){anchorZ=e.z;anchorX=e.x}root.position.z=anchorZ-e.z;root.position.x=anchorX-e.x}
  root.updateMatrixWorld(true)}
 
 function props(){
@@ -179,7 +211,7 @@ function props(){
  const bx=(w,h,d,x,y,z)=>{const o=mesh(new T.BoxGeometry(w,h,d),pmat);o.position.set(x,y,z);propsG.add(o);return o};
  for(const q of spec.pr||[]){const a=q.at?E(q.at):null;
   if(q.t==='table'){const z0=a.z-q.dir*.04,z1=z0+q.dir*1.1;bx(1,.04,1.1,0,q.h-.02,(z0+z1)/2);for(const x of[-.45,.45])for(const z of[z0+q.dir*.06,z1-q.dir*.06])bx(.04,q.h-.04,.04,x,(q.h-.04)/2,z)}
-  if(q.t==='chair'){const h=q.h==='auto'?a.y:q.h,x=q.x?a.x:0,z0=a.z-q.dir*.06,z1=z0+q.dir*.45;bx(.45,.04,.45,x,h-.02,(z0+z1)/2);
+  if(q.t==='chair'){const h=q.h==='auto'?a.y:q.h,x=q.x?a.x+(q.xo||0):0,z0=a.z-q.dir*.06,z1=z0+q.dir*.45;bx(.45,.04,.45,x,h-.02,(z0+z1)/2);
    for(const dx of[-.2,.2])for(const z of[z0+q.dir*.03,z1-q.dir*.03])bx(.03,h-.04,.03,x+dx,(h-.04)/2,z);bx(.45,.42,.03,x,h+.21,z1-q.dir*.015)}
   if(q.t==='par')for(const X of SIDES){const hx=M['hand'+X].getWorldPosition(V()).x,c=mesh(new T.CylinderGeometry(.017,.017,.32,16),pmat);
    c.rotation.x=Math.PI/2;c.position.set(hx,q.h-.017,a.z);propsG.add(c);for(const dz of[-.13,.13])bx(.04,q.h-.03,.05,hx,(q.h-.03)/2,a.z+dz)}
@@ -206,7 +238,7 @@ function fitCam(bb,zs){
 function camAt(t){const a=Math.sin(t*.3)*.12,dir=V().set(Math.cos(a),.3,frameC.zs*.55+Math.sin(a)*.4).normalize();cam.position.copy(frameC).addScaledVector(dir,frameD);cam.lookAt(frameC)}
 
 let segs,total;
-function setup(name){spec=S[name];curName=name;anchorZ=null;
+function setup(name){spec=S[name];curName=name;anchorZ=anchorX=null;
  if(propsG?.userData.pack)B.sp2.remove(propsG.userData.pack);
  solve(spec.k[0]);props();
  const n=spec.k.length,arr=(v,d)=>Array.from({length:n},(_,i)=>Array.isArray(v)?v[i]:(v??d));
