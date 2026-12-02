@@ -249,7 +249,6 @@ const PLAN=['rest','push','pull','legs','push','pull','legs']; // indexé par ge
 // ---------- état ----------
 const KEY='forme-v1';
 let S=Object.assign({log:{},skills:{},habits:[{id:'h1',name:"Boire 2 L d'eau"},{id:'h2',name:"Pas d'écran au lit"},{id:'h3',name:'Lire 10 min'}],pomo:25,timer:null,best:0},(()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}})()||{});
-if(!S.since)S.since=new Date().toLocaleDateString('sv');
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 let tab='home',P=null,after=false,edit=null;
 const EQ=[['table',/table/i],['chaise',/chaise|chaises/i],['élastique',/élastique/i],['poignées',/poignées/i],['barre',/barre|Traction|Suspension/],['mur',/mur/i],['porte',/porte/i],['sac à dos',/sac à dos/i],['serviette',/serviette/i],['marche',/Mollets/]];
@@ -261,8 +260,6 @@ const alts=n=>{const f=window.Anim?.famOf(n)?.id;return f?Object.keys(INFO).filt
 const WARM={push:[{n:'Rotations des poignets',s:1,t:30},{n:"Dislocations d'épaules à l'élastique",s:1,r:10},{n:'Cercles de coudes, mains au sol',s:1,t:30}],
   pull:[{n:'Rotations des poignets',s:1,t:30},{n:"Dislocations d'épaules à l'élastique",s:1,r:10},{n:'Chien tête en bas',s:1,t:30}],
   legs:[{n:'Cat-cow',s:1,t:30},{n:'Squat profond',s:1,t:40},{n:'Genou au-dessus des orteils (gauche puis droite)',s:1,t:40}]};
-// Semaine légère toutes les 6 semaines : une série de moins pour récupérer
-const light=()=>{const w=Math.floor((Date.now()-new Date((S.since||dkey())+'T00:00'))/6048e5);return w>0&&w%6===5};
 let saved=(()=>{try{const x=JSON.parse(localStorage.getItem('forme-P'));return x&&Date.now()-x.at<3*3600e3?x:null}catch{return null}})();
 
 // ---------- logique pure ----------
@@ -291,7 +288,7 @@ const baseEx=k=>S.bar&&k==='pull'?SESS.pull.ex.map(e=>e.n==='Tirage vertical él
 // Repos selon le type d'exercice : progressions principales (force) > accessoires > gainage et tenues. Chaque exercice peut avoir le sien.
 const restMain=()=>S.restMain??S.rest??90,restAcc=()=>S.restAcc??60,restCore=()=>S.restCore??45;
 const restFor=(k,e)=>e.warm?5:SESS[k].c!=='sport'?SESS[k].rest:e.rest??(e.tr?(e.tr==='abs'||e.tr==='lsit'?restCore():restMain()):e.t?restCore():restAcc());
-const exList=key=>(S.sx?.[key]||baseEx(key)).map(e=>light()&&SESS[key].c==='sport'?{...e,s:Math.max(1,e.s-1)}:e).map(e=>{if(!e.tr){const c=S.acc?.[e.n];return c?{...e,[e.t?'t':'r']:c}:e}
+const exList=key=>(S.sx?.[key]||baseEx(key)).map(e=>{if(!e.tr){const c=S.acc?.[e.n];return c?{...e,[e.t?'t':'r']:c}:e}
   const x=sk(e.tr),[n,s,r]=TR[e.tr].lv[x.lvl];return{n,s,...(r?{r:x.cur}:{t:x.cur}),tr:e.tr,rest:e.rest}});
 const est=key=>Math.round(exList(key).reduce((a,e)=>a+e.s*((e.t||e.r*3)+restFor(key,e)),0)/60)+(WARM[key]&&S.warm!==false?2:0);
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
@@ -368,7 +365,6 @@ function home(){const k=dkey(),l=S.log[k]||{},p=plan()[new Date().getDay()],st=s
   <h1 style="margin-top:4px">${done?'Journée validée':"Aujourd'hui"}</h1>
   ${saved?`<div class="t sport"><p class="lbl">Séance interrompue</p><p style="margin-top:4px">${SESS[saved.key]?.name||''} · exercice ${saved.i+1}/${saved.ex.length}</p>
     <div class="grid"><button class="btn acc" data-a="resume" style="margin:0">Reprendre</button><button class="btn ghost" data-a="unsave" style="margin:0">Abandonner</button></div></div>`:''}
-  ${light()?`<div class="t mob"><p class="lbl">Semaine légère</p><p class="mut">Toutes les 6 semaines : une série de moins par exercice pour récupérer et repartir plus fort.</p></div>`:''}
   ${warn?`<div class="warn">${warn}</div>`:''}
   ${hero}
   <div class="grid">
