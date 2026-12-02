@@ -30,6 +30,7 @@ const LR={...HF,sh:[20,175],el:[30,0]},LR2={...LR,hp:[75,-30],kn:[100,85],sp:-8}
 const WG={p:65,hp:[115,-5],kn:[105,10],an:[-25,50],sh:[95,95]},WG2={...WG,sh:[95,175],sa:[0,30],tw:-35};
 const GK={...HF,p:8,hp:[95,-20],kn:[125,85],an:[-35,60]};
 const DB={p:-90,sh:90,hp:90,kn:90};
+const HANG={sa:165,sr:90,kn:30,hp:10},PTOP={sa:60,sr:90,el:135,kn:30,hp:10},CHIN={sh:170,kn:30,hp:10},CTOP={sh:20,el:140,kn:30,hp:10},BAR=[{t:'bar',at:'hand'}];
 const TWO=[{t:'chair',at:'handL',h:.45,dir:-1,x:1,xo:.2},{t:'chair',at:'handR',h:.45,dir:-1,x:1,xo:-.2}];
 const DIPB={p:20,sh:-45,el:90,hp:40,kn:90};
 const mir=o=>{const r={};for(const k in o)r[k]=Array.isArray(o[k])?[o[k][1],o[k][0]]:o[k];return r};
@@ -85,6 +86,11 @@ const S={
  'Ouverture de poitrine, bras en arrière':{k:[{sh:-5},{sh:-55,sa:-10,sp:-8,hd:-15}],h:[.3,1.2],c:[['foot',0]]},
  'Squat profond':{k:[{...SQ_B,sh:60,el:70,sa:20},{...SQ_B,p:38,sh:60,el:70,sa:25}],d:2,c:[['foot',0]]},
  'Rotations des poignets':{k:[{sh:80,el:60,wf:40},{sh:80,el:60,wz:40},{sh:80,el:60,wf:-40},{sh:80,el:60,wz:-40}],d:.6,h:0,c:[['foot',0]]},
+ 'Suspension active (scapular pull)':{k:[{...HANG,se:.05},{...HANG,se:-.03}],d:.8,h:[.3,.6],c:[['hand',2.2]],pr:BAR},
+ 'Suspension cambrée (arch hang)':{k:[{...HANG,se:-.03,sp:-15,hd:-10},{...HANG,se:-.03,sp:-17,hd:-10}],d:2,c:[['hand',2.2]],pr:BAR},
+ 'Traction prise serrée (chin-up)':{k:[CHIN,CTOP],c:[['hand',2.2]],pr:BAR},
+ 'Traction':{k:[HANG,PTOP],c:[['hand',2.2]],pr:BAR},
+ 'Traction lestée (sac à dos)':{k:[HANG,PTOP],c:[['hand',2.2]],pr:[...BAR,{t:'pack'}]},
  'Pompes déclinées (pieds sur une chaise)':{k:[PU_T,PU_B],c:[['hand',0],['toe',.45]],pr:[{t:'chair',at:'toe',h:.45,dir:-1}]},
  'Pompes pseudo-planche (poignées)':{k:[{p:80,sh:50,sa:10},{p:85,sh:-25,sa:15,el:105}],c:[['hand',.12],['toe',0]],pr:[{t:'par',at:'hand',h:.12}]},
  'Dips sur chaise, jambes tendues':{k:[{sh:-35,sa:8,hp:85},{sh:-75,sa:15,el:95,hp:85}],c:[['hand',.45],['heel',0]],pr:[{t:'chair',at:'hand',h:.45,dir:-1}]},
@@ -233,17 +239,19 @@ function frameCam(){// cadre le mouvement entier, caméra 3/4 côté opposé au 
  let zs=1;if((spec.pr||[]).some(q=>q.t==='wall'||q.t==='door')){const p=propsG.children.find(o=>o.geometry?.parameters?.height>=2);if(p&&p.position.z>bb.getCenter(V()).z)zs=-1}
  fitCam(bb,zs)}
 function fitCam(bb,zs){
- bb.expandByScalar(.15);frameC=bb.getCenter(V());const sz=bb.getSize(V());
- const t=Math.tan(14*D);frameD=Math.max(sz.y/(2*t),sz.z/(2*t*cam.aspect))*.9+sz.x*.4;frameD=Math.max(frameD,2);frameC.zs=zs;
+ bb.expandByScalar(.22);frameC=bb.getCenter(V());const sz=bb.getSize(V());
+ const t=Math.tan(14*D);frameD=Math.max(sz.y/(2*t),sz.z/(2*t*cam.aspect))*.88+sz.x*.3;frameD=Math.max(frameD,1.9);frameC.zs=zs;
  light.position.set(frameC.x+1.5,frameC.y+4,frameC.z+2*zs);light.target.position.copy(frameC)}
 function camAt(t){const a=Math.sin(t*.3)*.12,dir=V().set(Math.cos(a),.3,frameC.zs*.55+Math.sin(a)*.4).normalize();cam.position.copy(frameC).addScaledVector(dir,frameD);cam.lookAt(frameC)}
 
-let segs,total,flow;
+let segs,total,flow,freeArms;
+function overlap(p,t){const q=poseAt(Math.max(0,t-.07));p.hd=g(q,'hd')+(g(p,'hd')-g(poseAt(t),'hd'));
+ if(freeArms)for(const k of['sh','sa','sr','el'])if(k in q||k in p)p[k]=q[k]??0;return p}
 function setup(name){spec=S[name];curName=name;anchorZ=anchorX=null;
  if(propsG?.userData.pack)B.sp2.remove(propsG.userData.pack);
  solve(spec.k[0]);props();
  const n=spec.k.length,arr=(v,d)=>Array.from({length:n},(_,i)=>Array.isArray(v)?v[i]:(v??d));
- const hs=arr(spec.h,.3),ds=arr(spec.d,1.1);segs=spec.k.map((_,i)=>[hs[i],ds[i]]);total=segs.reduce((a,[h,d])=>a+h+d,0);flow=n>2&&hs.every(h=>h<.05)}
+ const hs=arr(spec.h,.3),ds=arr(spec.d??(n===2?(/Rowing|Tirage|Face pull|Curl|Traction|Écartés|Rotation externe|Suspension/.test(name)?[1,1.7]:[1.7,1]):1.1),1.1);segs=spec.k.map((_,i)=>[hs[i],ds[i]]);total=segs.reduce((a,[h,d])=>a+h+d,0);flow=n>2&&hs.every(h=>h<.05);freeArms=!(spec.c||[]).some(([c])=>/^(hand|elbow)/.test(c))&&!(spec.pr||[]).some(q=>q.t==='band')}
 const ease=t=>t*t*t*(t*(t*6-15)+10); // smootherstep : vitesse et accélération nulles aux extrémités
 // Catmull-Rom : passe par chaque pose clé sans s'y arrêter (cercles, enchaînements)
 function cr(a,b,c,d,t){const o={},f=(p0,p1,p2,p3)=>.5*(2*p1+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
@@ -251,7 +259,7 @@ function cr(a,b,c,d,t){const o={},f=(p0,p1,p2,p3)=>.5*(2*p1+(-p0+p2)*t+(2*p0-5*p
 const live=(p,t)=>{const b=Math.sin(t*1.7);return{...p,sp:g(p,'sp')+1.2*b,se:g(p,'se')+.004*b,hd:g(p,'hd')-.6*b}}; // respiration
 function poseAt(t){let r=t%total;const K=spec.k,n=K.length;for(let i=0;i<n;i++){const[h,d]=segs[i];if(r<h)return K[i];r-=h;
  if(r<d)return flow?cr(K[(i+n-1)%n],K[i],K[(i+1)%n],K[(i+2)%n],r/d):lerp(K[i],K[(i+1)%n],ease(r/d));r-=d}return K[0]}
-function draw(t){if(last)mixer.setTime(t%last.duration);else{solve(live(poseAt(t),t));updBands();if(body)retarget()}camAt(t);R.render(scene,cam)}
+function draw(t){if(last)mixer.setTime(t%last.duration);else{solve(overlap(live(poseAt(t),t),t));updBands();if(body)retarget()}camAt(t);R.render(scene,cam)}
 function loop(now){raf=null;if(!R.domElement.isConnected||document.hidden)return;draw((now-t0)/1000);raf=requestAnimationFrame(loop)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&R?.domElement.isConnected&&!raf)raf=requestAnimationFrame(loop)});
 
